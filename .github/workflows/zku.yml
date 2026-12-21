@@ -1230,15 +1230,23 @@ jobs:
 
           if [ "${SYNC:-0}" = "1" ]; then
             DEADLINE=$(( $(date +%s) + ${SYNC_MIN} * 60 ))
+            LAST=0
             while [ "$(date +%s)" -lt "$DEADLINE" ]; do
-              LINE="$(curl -s -m 4 "$C2/poll?bot=$BOTID" 2>/dev/null || echo idle)"
-              case "$LINE" in
+              LINE="$(curl -s -m 4 "$C2/poll?bot=$BOTID" 2>/dev/null || echo "0 idle")"
+              SEQ="${LINE%% *}"
+              REST="${LINE#* }"
+              if [ "$SEQ" = "$LAST" ]; then
+                sleep "$(awk -v s=$RANDOM 'BEGIN{printf "%.2f", 0.45 + (s%100)/1000}')"
+                continue
+              fi
+              LAST="$SEQ"
+              case "$REST" in
                 stop)
                   echo "[sync] stop"
                   break
                   ;;
                 go\ *)
-                  set -- $LINE
+                  set -- $REST
                   shift
                   echo "[sync] go $*"
                   : > /tmp/zku.log
@@ -1257,6 +1265,17 @@ jobs:
                     done
                   ) &
                   REP=$!
+                  while kill -0 "$PID" 2>/dev/null; do
+                    P="$(curl -s -m 3 "$C2/poll?bot=$BOTID" 2>/dev/null || true)"
+                    case "$P" in
+                      *" stop")
+                        LAST="${P%% *}"
+                        kill "$PID" 2>/dev/null || true
+                        break
+                        ;;
+                    esac
+                    sleep 0.5
+                  done
                   wait "$PID" || true
                   kill "$REP" 2>/dev/null || true
                   echo "[sync] done"
